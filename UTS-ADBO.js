@@ -1,90 +1,70 @@
-/**
- * SISTEM CUTI OOP MINIMALIS (JavaScript ES6)
- * Mencakup Kuota, Pengajuan, dan Otorisasi Peran.
- */
-
-// Konfigurasi Kuota
-const KUOTA = {
-    STAF: { TAHUNAN: 12, SAKIT: 2, MELAHIRKAN: 90 },
-    MANAGER: { TAHUNAN: 15, SAKIT: 2, MELAHIRKAN: 90 }, // Kuota khusus untuk Manager
-    HR: { TAHUNAN: 15, SAKIT: 2, MELAHIRKAN: 90 }
+// 1. Definisi Jenis Cuti dan Kuota Maksimum (sebagai konstanta statis)
+const MAX_KUOTA = {
+    'Tahunan': 12, 
+    'Sakit': 2,    
+    'Melahirkan': 90 
 };
 
-// --- KELAS UTAMA: KARYAWAN ---
+// 2. Class Karyawan
 class Karyawan {
-    constructor(id, nama, peran) {
-        this.id = id;
+    constructor(nama, kuotaAwal = {}) {
         this.nama = nama;
-        this.peran = peran; // 'Staf', 'Manager', 'HR'
-        this.sisaKuota = { ...KUOTA[peran.toUpperCase()] };
-        this.pengajuan = [];
+        // Inisialisasi kuota sisa dengan kuota awal atau MAX_KUOTA
+        this.kuota = {
+            'Tahunan': kuotaAwal.Tahunan || MAX_KUOTA.Tahunan,
+            'Sakit': kuotaAwal.Sakit || MAX_KUOTA.Sakit,
+            'Melahirkan': kuotaAwal.Melahirkan || MAX_KUOTA.Melahirkan
+        };
     }
 
-    // Aksi 1: Mengajukan Cuti
-    ajukanCuti(jenis, hari) {
-        const jenisUpper = jenis.toUpperCase();
-        console.log(`\n--- Pengajuan ${this.nama} (${this.peran}) ---`);
+    /**
+     * Metode untuk mengajukan cuti.
+     */
+    ajukanCuti(jenisCuti, jumlahHari) {
+        const sisaKuota = this.kuota[jenisCuti];
 
-        if (this.sisaKuota[jenisUpper] === undefined) {
-            return `[GAGAL] Jenis cuti ${jenis} tidak dikenal.`;
+        // Validasi Jenis Cuti
+        if (!MAX_KUOTA.hasOwnProperty(jenisCuti)) {
+            return `Error: Jenis cuti "${jenisCuti}" tidak valid.`;
         }
 
-        if (hari > this.sisaKuota[jenisUpper]) {
-            return `[DITOLAK_KUOTA] Kuota Anda (${this.sisaKuota[jenisUpper]} hari) tidak cukup untuk mengajukan cuti ${jenis} ini.`;
+        // Validasi Kuota
+        if (jumlahHari > sisaKuota) {
+            return `Kuota anda tidak cukup untuk mengajukan cuti ini. Sisa Kuota ${jenisCuti}: ${sisaKuota} hari.`;
         }
 
-        const newReq = { id: Date.now(), jenis: jenisUpper, hari: hari, status: 'PENDING' };
-        this.pengajuan.push(newReq);
-        return `[DIAJUKAN] Cuti ${jenis} (${hari} hari) berhasil diajukan, menunggu persetujuan.`;
+        // Pengajuan Berhasil & Pengurangan Kuota
+        this.kuota[jenisCuti] -= jumlahHari;
+        return `Pengajuan Cuti ${jenisCuti} selama ${jumlahHari} hari **BERHASIL**. Sisa kuota baru: ${this.kuota[jenisCuti]} hari.`;
     }
 
-    // Aksi 2: Menyetujui Cuti (Hanya untuk Manager/HR)
-    setujuiCuti(pemohon, reqId) {
-        if (this.peran !== 'Manager' && this.peran !== 'HR') {
-            return `[GAGAL_OTORITAS] ${this.nama} (${this.peran}) tidak memiliki hak menyetujui.`;
+    /**
+     * Metode untuk menampilkan sisa kuota.
+     */
+    tampilkanKuota() {
+        let output = `Sisa Kuota Cuti untuk **${this.nama}**:\n`;
+        for (const [jenis, sisa] of Object.entries(this.kuota)) {
+            output += `- Cuti ${jenis}: ${sisa} hari\n`;
         }
-
-        const reqIndex = pemohon.pengajuan.findIndex(r => r.id === reqId && r.status === 'PENDING');
-        if (reqIndex === -1) {
-            return `[GAGAL] Pengajuan ID ${reqId} tidak ditemukan atau sudah diproses.`;
-        }
-
-        const req = pemohon.pengajuan[reqIndex];
-        
-        // Kurangi Kuota Pemohon
-        pemohon.sisaKuota[req.jenis] -= req.hari;
-        req.status = 'DISETUJUI';
-
-        return `[DISETUJUI] Cuti ${req.jenis} ${pemohon.nama} disetujui oleh ${this.nama}. Sisa Kuota ${req.jenis}: ${pemohon.sisaKuota[req.jenis]} hari.`;
+        return output;
     }
 }
 
+// --- SIMULASI PENGGUNAAN ---
 
-// --- SIMULASI ---
-const budi = new Karyawan(1, 'Budi', 'Staf');
-const rina = new Karyawan(2, 'Rina', 'Manager');
-const doni = new Karyawan(3, 'Doni', 'HR');
+// Inisiasi Karyawan (Jono sudah menggunakan 2 hari Cuti Tahunan)
+const jono = new Karyawan('Jono', { Tahunan: 10 });
 
-console.log(`Kuota Awal Budi (Staf):`, budi.sisaKuota);
+console.log("--- 🚀 Simulasi Pengajuan Cuti ---");
 
-// 1. Staf Budi mengajukan cuti Tahunan (5 hari)
-const hasilA = budi.ajukanCuti('Tahunan', 5);
-console.log(hasilA);
-const reqBudiId = budi.pengajuan.find(r => r.status === 'PENDING').id;
+// Skenario 1: Jono mengajukan Cuti Tahunan (4 hari)
+console.log(jono.ajukanCuti('Tahunan', 4));
 
-// 2. Manager Rina menyetujui pengajuan Budi
-const hasilB = rina.setujuiCuti(budi, reqBudiId);
-console.log(hasilB);
+// Skenario 2: Jono mengajukan lagi, kuota tidak cukup (sisa 6 hari, ajukan 7)
+console.log(jono.ajukanCuti('Tahunan', 7));
 
-// Cek Sisa Kuota Budi
-console.log(`\nSisa Kuota Budi (Tahunan) setelah disetujui: ${budi.sisaKuota.TAHUNAN} hari.`);
+// Skenario 3: Jono mengajukan Cuti Sakit (1 hari)
+console.log(jono.ajukanCuti('Sakit', 1));
 
-
-// 3. Staf Budi mengajukan cuti yang kuotanya tidak cukup
-const hasilC = budi.ajukanCuti('Tahunan', 8); // Kuota Budi sisa 7 (12 - 5)
-console.error(hasilC);
-
-
-// 4. Staf Budi mencoba menyetujui pengajuannya sendiri (Ditolak Otoritas)
-const hasilD = budi.setujuiCuti(budi, 12345); 
-console.error(hasilD);
+console.log("\n--- 📊 Kuota Terbaru ---");
+console.log(jono.tampilkanKuota());
